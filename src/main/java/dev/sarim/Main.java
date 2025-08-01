@@ -1,39 +1,67 @@
 package dev.sarim;
 
 
+import org.apache.activemq.ActiveMQConnectionFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
 import dev.sarim.Data.TaskService;
-import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
-import javafx.stage.Stage;
-import javafx.stage.StageStyle;
-
+import dev.sarim.Task.Task;
+import dev.sarim.Task.TaskState;
+import jakarta.jms.Connection;
+import jakarta.jms.Destination;
+import jakarta.jms.JMSException;
+import jakarta.jms.MessageConsumer;
+import jakarta.jms.Session;
+import jakarta.jms.TextMessage;
 @Configuration
 @ComponentScan("dev.sarim.Config")
 @ComponentScan("dev.sarim.Data")
-public class Main extends Application {
+public class Main {
 	
 	public static void main(String[] args) {
-		launch(args);
-	}
-
-	@Override
-	public void start(Stage primaryStage) throws Exception {
 		ApplicationContext appContext = new AnnotationConfigApplicationContext(Main.class);
-		FXMLLoader loader = new FXMLLoader(getClass().getResource("toDoUi.fxml"));
-		Stage root = loader.load();
-		ToDoController uiController = loader.getController();
-		uiController.setTaskService(appContext.getBean(TaskService.class));
-		root.setHeight(600);
-		root.setWidth(400);
-		root.setTitle("ToDoApp");
-		root.initStyle(StageStyle.UNDECORATED);
-		uiController.loadTasks();
-		root.show();
+		ActiveMQConnectionFactory connectionFactory = appContext.getBean(ActiveMQConnectionFactory.class);
+		TaskService taskService = appContext.getBean(TaskService.class);
+		Connection queueConn = null;
+		Session session = null;
+		TextMessage msg = null;
+		MessageConsumer consumer = null;
+		try {
+			queueConn = connectionFactory.createConnection();
+			queueConn.start();
+			session = queueConn.createSession(false, Session.AUTO_ACKNOWLEDGE);
+		} catch (JMSException e) {
+			System.err.println("Connection to the ActiveMQ queue failed");
+			e.printStackTrace();
+		}
+		try {
+			Destination destination = session.createQueue("taskArchive");
+			consumer = session.createConsumer(destination);
+			
+		} catch (JMSException e) {
+			System.err.println("Failed to create the queue");
+			e.printStackTrace();
+		}
+		while(true) {
+			try {
+				msg = (TextMessage) consumer.receive();
+			} catch (JMSException e) {
+				System.err.println("Failed to recieve the message");
+				e.printStackTrace();
+			}
+			try {
+				Task toArchive = new Task(msg.getText(), TaskState.CLOSED);
+				taskService.saveTask(toArchive);
+			} catch (Exception e) {
+				// TODO Auto-generated catch block
+				e.printStackTrace();
+			}
+		}
+		
+		
 	}
 
 }

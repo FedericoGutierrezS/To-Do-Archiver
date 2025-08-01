@@ -23,7 +23,7 @@ public class HibernateConfig {
     public DataSource dataSource() {
         DriverManagerDataSource ds = new DriverManagerDataSource();
         ds.setDriverClassName("org.postgresql.Driver");
-        ds.setUrl("jdbc:postgresql://127.0.0.1:1025/testdb");
+        ds.setUrl("jdbc:postgresql://127.0.0.1:1025/archivedb");
         ds.setUsername("postgres");
         ds.setPassword("123");
         return ds;
